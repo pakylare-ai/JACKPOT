@@ -114,7 +114,7 @@ function form(){const e=sel?I.find(i=>i.id===sel):null,v=e||{statut:"ouverte",de
  const canEdit=!e||admin()||e.creePar===me.uid||e.techUid===me.uid;
  if(!M.length){$("#app").innerHTML=`<div class="card"><p>Aucune machine enregistrée.</p>${admin()?`<button class="btn" onclick="go('mach')">Ajouter des machines</button>`:'<p class="mut">Demandez à l\'administrateur d\'ajouter les machines.</p>'}</div>`;return}
  $("#app").innerHTML=`<div class="card"><h3>${e?"Fiche":"Nouvelle"} d'intervention</h3>${e?`<p class="mut">Créée le ${fmt(e.cree)} par ${esc(e.creeParNom||"—")}</p>`:""}
- <label>Machine</label><select id="f_m">${M.map(m=>`<option value="${esc(m.id)}" ${m.id===v.machine?"selected":""}>${esc(mName(m.id))}${m.jeu?" – "+esc(m.jeu):""}</option>`).join("")}</select>
+ <label>Machine</label><input id="f_q" placeholder="🔍 Rechercher par n° de machine ou n° de série" oninput="fq(this.value)" autocomplete="off"><select id="f_m">${M.map(m=>`<option value="${esc(m.id)}" data-s="${esc([m.machine,m.nom,m.numSerie,m.numSerieMas,m.mac,m.id].join(" ").toLowerCase())}" ${m.id===v.machine?"selected":""}>${esc(mName(m.id))}${m.jeu?" – "+esc(m.jeu):""}</option>`).join("")}</select>
  <label>Type de panne (1 clic)</label>${Object.entries(PANNES).map(([c,l])=>`<div class="cat">${c}</div><div class="chips">${l.map(p=>`<button type="button" class="chip ${p===v.panne?"on":""}" onclick="pick(this)">${esc(p)}</button>`).join("")}</div>`).join("")}
  <input id="f_p" type="hidden" value="${esc(v.panne||"")}">
  <div class="row"><div><label>Statut</label><select id="f_s">${Object.entries(ST).map(([k,l])=>`<option value="${k}" ${k===v.statut?"selected":""}>${l}</option>`).join("")}</select></div>
@@ -127,6 +127,7 @@ function form(){const e=sel?I.find(i=>i.id===sel):null,v=e||{statut:"ouverte",de
  ${v.photo?`<img src="${v.photo}" style="max-width:220px;border-radius:8px">`:""}
  <p class="err" id="f_err"></p>
  <div class="row">${canEdit?`<button class="btn" id="f_save" onclick="saveI('${e?e.id:""}')">Enregistrer</button>`:'<p class="mut">Lecture seule</p>'}${e&&admin()?`<button class="btn ko" onclick="delI('${e.id}')">Supprimer</button>`:""}</div></div>`}
+W.fq=q=>{const s=$("#f_m");if(!s._all)s._all=[...s.options];q=q.trim().toLowerCase();s.innerHTML="";const l=s._all.filter(o=>!q||o.dataset.s.includes(q));l.forEach(o=>s.add(o));if(!l.length){const o=new Option("Aucune machine trouvée","");o.disabled=true;s.add(o)}else s.selectedIndex=0};
 W.pick=b=>{document.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));b.classList.add("on");$("#f_p").value=b.textContent};
 W.saveI=async id=>{const p=$("#f_p").value;if(!p)return $("#f_err").textContent="Choisissez un type de panne.";
  const s=$("#f_s").value;let fin=$("#f_f").value;if(s==="resolue"&&!fin)fin=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);
@@ -164,7 +165,7 @@ function mach(keepSearch){const open=new Set(I.filter(i=>i.statut!=="resolue").m
  $("#app").innerHTML=`${admin()?`<div class="card noprint"><h3>Ajouter une machine</h3><div class="row">${MF.map(([k,t])=>`<div><label>${t}</label><input id="mf_${k}"></div>`).join("")}</div>
  <p class="err" id="m_err"></p><div class="row"><button class="btn" onclick="saveM()">Ajouter</button></div></div>
  <div class="card noprint"><h3>Importer un fichier Excel</h3><p class="mut">Fichier .xlsx, .xls ou .csv avec les colonnes dans cet ordre : ${MF.map(f=>f[1]).join(" ; ")}. La 1<sup>re</sup> ligne doit contenir les titres. Une machine dont le N° Serie existe déjà est mise à jour.</p>
- <div class="row"><label class="btn" style="text-align:center;color:#111">📥 Choisir le fichier<input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="impM(this.files[0]);this.value=''"></label><button class="btn sec" onclick="modele()">⬇️ Modèle vierge</button></div><p id="imp_msg" class="mut"></p></div>`:""}
+ <div class="row"><label class="btn" style="text-align:center;color:#111">📥 Choisir le fichier<input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="impM(this.files[0]);this.value=''"></label><button class="btn sec" onclick="modele()">⬇️ Modèle vierge</button><button class="btn ko" onclick="delAllM()">🗑️ Supprimer toutes les machines</button></div><p id="imp_msg" class="mut"></p></div>`:""}
  <div class="card"><h3>Parc (${M.length})</h3><input placeholder="🔍 Rechercher (salle, ville, jeu, N° série…)" value="${esc(mq)}" oninput="setMQ(this.value)"><div id="m_list" style="overflow-x:auto">${mtable(l,open)}</div></div>`}
 function mtable(l,open){return `<table><tr><th>Machine</th><th>Salle</th><th>Ville</th><th>Outlet</th><th>Jeu</th><th>N° Serie</th><th>Pannes</th><th>État</th></tr>${l.map(m=>`<tr onclick="go('machine','${esc(m.id)}')" style="cursor:pointer"><td>${esc(m.machine||m.nom||m.id)}</td><td>${esc(m.salle||m.zone)}</td><td>${esc(m.ville)}</td><td>${esc(m.outlet)}</td><td>${esc(m.jeu)}</td><td>${esc(m.numSerie)}</td><td>${I.filter(i=>i.machine===m.id).length}</td><td>${open.has(m.id)?'<span class="tag t-ouverte">À l\'arrêt</span>':'<span class="tag t-resolue">OK</span>'}</td></tr>`).join("")}</table>`}
 const mid=s=>String(s||"").trim().replace(/[\/\s#?]+/g,"-").slice(0,120);
@@ -193,6 +194,7 @@ function machineView(){const m=M.find(x=>x.id===sel);if(!m)return go("mach");con
  :`<table>${MF.map(([k,t])=>`<tr><td class="mut">${t}</td><td>${esc(m[k]??"")}</td></tr>`).join("")}</table>`}
  <div class="row noprint">${admin()?`<button class="btn" onclick="saveM('${esc(m.id)}')">💾 Enregistrer</button>`:""}<button class="btn" onclick="_preM='${esc(m.id)}';go('new')">➕ Signaler une panne</button><button class="btn sec" onclick="print()">📄 Fiche PDF</button>${admin()?`<button class="btn ko" onclick="delM('${esc(m.id)}')">Supprimer</button>`:""}</div></div>
  <div class="card"><h3>Pannes récurrentes</h3>${bars(stats(l))}</div><div class="card"><h3>Historique</h3>${table(l)}</div>`}
+W.delAllM=async()=>{if(!M.length)return alert("Aucune machine à supprimer.");const r=prompt("Cette action supprime les "+M.length+" machines du parc (l'historique des pannes est conservé).\nPour confirmer, tapez SUPPRIMER :");if(r!=="SUPPRIMER")return alert("Suppression annulée.");const ids=M.map(m=>m.id),msg=$("#imp_msg");try{for(let i=0;i<ids.length;i+=400){const b=writeBatch(fs);ids.slice(i,i+400).forEach(id=>b.delete(doc(fs,"machines",id)));await b.commit();if(msg)msg.textContent=Math.min(i+400,ids.length)+" / "+ids.length+" supprimée(s)…"}if(msg)msg.textContent="✅ "+ids.length+" machine(s) supprimée(s)."}catch(e){alert("Erreur : "+e.code)}};
 W.delM=async id=>{if(confirm("Supprimer cette machine ? (son historique est conservé)")){await deleteDoc(doc(fs,"machines",id));go("mach")}};
 
 // ---------- Équipe (admin) ----------
