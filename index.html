@@ -12,10 +12,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="JACKPOT">
 <style>
-:root{--bg:#0f172a;--card:#1e293b;--line:#334155;--txt:#e2e8f0;--mut:#94a3b8;--acc:#f59e0b;--ok:#22c55e;--ko:#ef4444;--wip:#3b82f6}
+:root{--bg:#0f172a;--card:#1e293b;--line:#334155;--txt:#e2e8f0;--mut:#94a3b8;--acc:#f59e0b;--ok:#22c55e;--ko:#ef4444}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt);padding-bottom:calc(70px + env(safe-area-inset-bottom))}
 header{position:sticky;top:0;z-index:5;background:#020617;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
-header h1{font-size:18px;margin:0;color:var(--acc);flex:1}header select{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:6px}
+header h1{font-size:18px;margin:0;color:var(--acc);flex:1}#who{font-size:13px;color:var(--mut);text-align:right}
 main{padding:14px;max-width:1100px;margin:auto}
 nav{position:fixed;bottom:0;left:0;right:0;background:#020617;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}
 nav button{flex:1;background:none;border:0;color:var(--mut);padding:10px 2px;font-size:12px;cursor:pointer}nav button b{display:block;font-size:20px}nav button.on{color:var(--acc)}
@@ -24,137 +24,170 @@ nav button{flex:1;background:none;border:0;color:var(--mut);padding:10px 2px;fon
 .kpi{font-size:28px;font-weight:700}.mut{color:var(--mut);font-size:13px}
 input,select,textarea{width:100%;background:#0b1222;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:15px;margin:4px 0 10px}
 label{font-size:13px;color:var(--mut)}
-.btn{background:var(--acc);color:#111;border:0;border-radius:8px;padding:10px 14px;font-weight:600;cursor:pointer;font-size:14px}
-.btn.sec{background:var(--line);color:var(--txt)}.btn.ko{background:var(--ko);color:#fff}
+.btn{background:var(--acc);color:#111;border:0;border-radius:8px;padding:10px 14px;font-weight:600;cursor:pointer;font-size:14px;width:auto}
+.btn.sec{background:var(--line);color:var(--txt)}.btn.ko{background:var(--ko);color:#fff}.btn.sm{padding:6px 10px;font-size:12px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.chip{border:1px solid var(--line);background:#0b1222;color:var(--txt);border-radius:20px;padding:8px 12px;font-size:13px;cursor:pointer}.chip.on{background:var(--acc);color:#111;border-color:var(--acc)}
 .cat{font-size:11px;text-transform:uppercase;color:var(--mut);margin-top:6px}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left}
 .tag{padding:2px 8px;border-radius:10px;font-size:12px;font-weight:600}.t-ouverte{background:#7f1d1d}.t-en_cours{background:#1e3a8a}.t-resolue{background:#14532d}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1;min-width:140px}
 .bar{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:13px}.bar span:first-child{width:170px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar i{display:block;height:14px;background:var(--acc);border-radius:4px}
-.hidden{display:none}#install{display:none}
+.hidden{display:none}#install{display:none}.login{max-width:380px;margin:60px auto}.err{color:var(--ko);font-size:14px}
 @media print{header,nav,.noprint{display:none!important}body{background:#fff;color:#000}.card{border:1px solid #999;background:#fff}td,th{border-color:#999}.tag{background:none!important;border:1px solid #000}}
 </style>
 </head>
 <body>
-<header><h1>🎰 JACKPOT</h1>
-<button class="btn sec" id="install">Installer</button>
-<select id="role" title="Profil"><option value="tech">Technicien</option><option value="admin">Administrateur</option></select></header>
-<main id="app"></main>
+<header><h1>🎰 JACKPOT</h1><button class="btn sec sm" id="install">Installer</button><div id="who"></div></header>
+<main id="app"><p class="mut">Chargement…</p></main>
 <nav id="nav"></nav>
-<script>
-// ---------- Données ----------
-const PANNES={
- "Affichage":["Écran","Pas d'affichage"],
- "Système / CPU":["Force RAM Clear","Fatal Error","Backplane","CPU","Computer","Low Battery"],
- "Boutons & Commandes":["Bouton Start","Bouton Collecte","Bouton","Keyboard Missing"],
- "Réseau":["IP Address Missing","Lost Connection with Host"],
- "Sécurité & Matériel":["Serrure","Monnayeur","Lecteur de billets","Alimentation","Câblage"]};
-const ALL=Object.values(PANNES).flat();
-const ST={ouverte:"Ouverte",en_cours:"En cours",resolue:"Résolue"};
-const K="jackpot_v1";
-let db=load(),view="dash",sel=null,filt={panne:"",statut:"",machine:""};
-function load(){try{return JSON.parse(localStorage.getItem(K))||seed()}catch(e){return seed()}}
-function seed(){return{machines:[{id:"M001",nom:"Machine 001",modele:"",zone:"Salle A",numSerie:""}],techs:["Technicien 1"],interv:[]}}
-function save(){try{localStorage.setItem(K,JSON.stringify(db))}catch(e){alert("Stockage impossible")}}
-const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUserWithEmailAndPassword,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,setDoc,addDoc,updateDoc,deleteDoc,getDoc} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+const cfg={apiKey:"AIzaSyBENAs_7zlCjnZtk07Ft-cR2vy7r-IaTWM",authDomain:"maintenance-jackpot.firebaseapp.com",projectId:"maintenance-jackpot",storageBucket:"maintenance-jackpot.firebasestorage.app",messagingSenderId:"206491494579",appId:"1:206491494579:web:0ed7fba32c6238e90668c6"};
+const fb=initializeApp(cfg),auth=getAuth(fb);
+const fs=initializeFirestore(fb,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
+const sec=initializeApp(cfg,"creation"),auth2=getAuth(sec); // sert à créer des comptes sans déconnecter l'admin
+
+const PANNES={"Affichage":["Écran","Pas d'affichage"],"Système / CPU":["Force RAM Clear","Fatal Error","Backplane","CPU","Computer","Low Battery"],"Boutons & Commandes":["Bouton Start","Bouton Collecte","Bouton","Keyboard Missing"],"Réseau":["IP Address Missing","Lost Connection with Host"],"Sécurité & Matériel":["Serrure","Monnayeur","Lecteur de billets","Alimentation","Câblage"]};
+const ALL=Object.values(PANNES).flat(),ST={ouverte:"Ouverte",en_cours:"En cours",resolue:"Résolue"};
+let me=null,M=[],I=[],T=[],unsub=[],view="dash",sel=null,filt={panne:"",statut:"",machine:"",tech:""};
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=d=>d?new Date(d).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}):"—";
-const dur=i=>i.fin?(new Date(i.fin)-new Date(i.debut))/36e5:null;
-const role=()=>$("#role").value;
-$("#role").value=localStorage.getItem(K+"_role")||"tech";
-$("#role").onchange=()=>{localStorage.setItem(K+"_role",role());render()};
+const dur=i=>i.fin&&i.debut?(new Date(i.fin)-new Date(i.debut))/36e5:null;
+const admin=()=>me?.role==="admin",mName=id=>(M.find(m=>m.id===id)||{nom:id||"—"}).nom;
+const W=window;
+
+// ---------- Connexion ----------
+function loginView(msg=""){ $("#nav").innerHTML="";$("#who").innerHTML="";
+ $("#app").innerHTML=`<div class="card login"><h3>Connexion</h3>
+ <label>E-mail</label><input id="l_e" type="email" autocomplete="username">
+ <label>Mot de passe</label><input id="l_p" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+ <p class="err">${esc(msg)}</p><button class="btn" onclick="doLogin()">Se connecter</button>
+ <p><a href="#" style="color:var(--mut)" onclick="forgot();return false">Mot de passe oublié ?</a></p></div>`}
+W.doLogin=async()=>{try{await signInWithEmailAndPassword(auth,$("#l_e").value.trim(),$("#l_p").value)}catch(e){loginView("E-mail ou mot de passe incorrect.")}};
+W.forgot=async()=>{const e=$("#l_e").value.trim();if(!e)return alert("Saisissez d'abord votre e-mail.");try{await sendPasswordResetEmail(auth,e);alert("Un e-mail de réinitialisation a été envoyé à "+e)}catch(x){alert("Envoi impossible : vérifiez l'adresse.")}};
+W.logout=()=>signOut(auth);
+
+onAuthStateChanged(auth,async u=>{unsub.forEach(f=>f());unsub=[];me=null;
+ if(!u)return loginView();
+ let p;try{p=await getDoc(doc(fs,"techniciens",u.uid))}catch(e){p=null}
+ if(!p||!p.exists()){await signOut(auth);return loginView("Ce compte n'a pas (ou plus) accès à l'application. Contactez l'administrateur.")}
+ me={uid:u.uid,...p.data()};
+ $("#who").innerHTML=`${esc(me.nom||me.email)}<br><a href="#" style="color:var(--acc)" onclick="logout();return false">Déconnexion</a>`;
+ const live=(c,set)=>unsub.push(onSnapshot(collection(fs,c),s=>{set(s.docs.map(d=>({id:d.id,...d.data()})));render()},e=>console.warn(c,e.code)));
+ live("machines",a=>M=a.sort((x,y)=>String(x.id).localeCompare(String(y.id),"fr",{numeric:true})));
+ live("pannes",a=>I=a.sort((x,y)=>String(y.debut||"").localeCompare(String(x.debut||""))));
+ live("techniciens",a=>T=a.sort((x,y)=>String(x.nom).localeCompare(String(y.nom))));
+ render()});
 
 // ---------- Navigation ----------
 function nav(){const t=[["dash","📊","Tableau"],["new","➕","Panne"],["list","🛠️","Interventions"],["mach","🎰","Machines"]];
- if(role()==="admin")t.push(["set","⚙️","Réglages"]);
+ if(admin())t.push(["team","👥","Équipe"]);
  $("#nav").innerHTML=t.map(([v,i,l])=>`<button class="${view===v?"on":""}" onclick="go('${v}')"><b>${i}</b>${l}</button>`).join("")}
-function go(v,s){view=v;sel=s??null;render();scrollTo(0,0)}
-function render(){nav();({dash,new:form,list,mach,set:settings,machine:machineView}[view]||dash)()}
+W.go=(v,s)=>{view=v;sel=s??null;render(true);scrollTo(0,0)};
+function render(force){if(!me)return;
+ const a=document.activeElement; if(!force&&(view==="new"||view==="team"||view==="mach")&&a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return; // ne pas effacer une saisie en cours
+ nav();({dash,new:form,list,mach,team,machine:machineView}[view]||dash)()}
 
 // ---------- Tableau de bord ----------
-function stats(list){const c={};list.forEach(i=>c[i.panne]=(c[i.panne]||0)+1);return Object.entries(c).sort((a,b)=>b[1]-a[1])}
-function bars(arr){const m=Math.max(1,...arr.map(a=>a[1]));return arr.map(([k,v])=>`<div class="bar"><span>${esc(k)}</span><i style="width:${v/m*60}%"></i><b>${typeof v==="number"&&v%1?v.toFixed(1):v}</b></div>`).join("")||'<p class="mut">Aucune donnée</p>'}
-function dash(){const I=db.interv,open=I.filter(i=>i.statut!=="resolue"),res=I.filter(i=>i.fin);
- const mttr=res.length?res.reduce((s,i)=>s+dur(i),0)/res.length:0;
- const down=new Set(open.map(i=>i.machine));
- const pm={};I.forEach(i=>pm[i.machine]=(pm[i.machine]||0)+1);
- const top=Object.entries(pm).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k,v])=>[mName(k),v]);
- const d30=Date.now()-30*864e5;
+const stats=l=>{const c={};l.forEach(i=>c[i.panne]=(c[i.panne]||0)+1);return Object.entries(c).sort((a,b)=>b[1]-a[1])};
+const bars=arr=>{const m=Math.max(1,...arr.map(a=>a[1]));return arr.map(([k,v])=>`<div class="bar"><span>${esc(k)}</span><i style="width:${v/m*60}%"></i><b>${v%1?v.toFixed(1):v}</b></div>`).join("")||'<p class="mut">Aucune donnée</p>'};
+function dash(){const open=I.filter(i=>i.statut!=="resolue"),res=I.filter(i=>dur(i)!=null);
+ const mttr=res.length?res.reduce((s,i)=>s+dur(i),0)/res.length:0,down=new Set(open.map(i=>i.machine)),pm={};
+ I.forEach(i=>pm[i.machine]=(pm[i.machine]||0)+1);
+ const top=Object.entries(pm).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k,v])=>[mName(k),v]),d30=Date.now()-30*864e5;
  $("#app").innerHTML=`<div class="grid">
  <div class="card"><div class="mut">Pannes ouvertes</div><div class="kpi" style="color:var(--ko)">${open.length}</div></div>
- <div class="card"><div class="mut">Machines à l'arrêt</div><div class="kpi">${down.size} / ${db.machines.length}</div></div>
- <div class="card"><div class="mut">Disponibilité du parc</div><div class="kpi" style="color:var(--ok)">${db.machines.length?Math.round((1-down.size/db.machines.length)*100):100}%</div></div>
+ <div class="card"><div class="mut">Machines à l'arrêt</div><div class="kpi">${down.size} / ${M.length}</div></div>
+ <div class="card"><div class="mut">Disponibilité du parc</div><div class="kpi" style="color:var(--ok)">${M.length?Math.round((1-down.size/M.length)*100):100}%</div></div>
  <div class="card"><div class="mut">Temps moyen de réparation</div><div class="kpi">${mttr.toFixed(1)} h</div></div>
  <div class="card"><div class="mut">Interventions (30 j)</div><div class="kpi">${I.filter(i=>+new Date(i.debut)>d30).length}</div></div></div>
  <div class="card"><h3>Pannes par type</h3>${bars(stats(I))}</div>
  <div class="card"><h3>Machines les plus en panne</h3>${bars(top)}</div>
  <div class="card"><h3>Pannes en cours</h3>${table(open)}</div>
  <div class="noprint row"><button class="btn" onclick="print()">📄 Rapport PDF</button></div>`}
-const mName=id=>(db.machines.find(m=>m.id===id)||{nom:id}).nom;
 
 // ---------- Saisie ----------
-function form(){const e=sel?db.interv.find(i=>i.id===sel):null,v=e||{statut:"ouverte",debut:new Date().toISOString().slice(0,16)};
- $("#app").innerHTML=`<div class="card"><h3>${e?"Modifier":"Nouvelle"} fiche d'intervention</h3>
- <label>Machine</label><select id="f_m">${db.machines.map(m=>`<option value="${m.id}" ${m.id===v.machine?"selected":""}>${esc(m.id)} – ${esc(m.nom)} (${esc(m.zone)})</option>`).join("")}</select>
+function form(){const e=sel?I.find(i=>i.id===sel):null,v=e||{statut:"ouverte",debut:new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16),techUid:me.uid,machine:W._preM};W._preM=null;
+ const canEdit=!e||admin()||e.creePar===me.uid||e.techUid===me.uid;
+ if(!M.length){$("#app").innerHTML=`<div class="card"><p>Aucune machine enregistrée.</p>${admin()?`<button class="btn" onclick="go('mach')">Ajouter des machines</button>`:'<p class="mut">Demandez à l\'administrateur d\'ajouter les machines.</p>'}</div>`;return}
+ $("#app").innerHTML=`<div class="card"><h3>${e?"Fiche":"Nouvelle"} d'intervention</h3>${e?`<p class="mut">Créée le ${fmt(e.cree)} par ${esc(e.creeParNom||"—")}</p>`:""}
+ <label>Machine</label><select id="f_m">${M.map(m=>`<option value="${esc(m.id)}" ${m.id===v.machine?"selected":""}>${esc(m.id)} – ${esc(m.nom)} (${esc(m.zone)})</option>`).join("")}</select>
  <label>Type de panne (1 clic)</label>${Object.entries(PANNES).map(([c,l])=>`<div class="cat">${c}</div><div class="chips">${l.map(p=>`<button type="button" class="chip ${p===v.panne?"on":""}" onclick="pick(this)">${esc(p)}</button>`).join("")}</div>`).join("")}
  <input id="f_p" type="hidden" value="${esc(v.panne||"")}">
  <div class="row"><div><label>Statut</label><select id="f_s">${Object.entries(ST).map(([k,l])=>`<option value="${k}" ${k===v.statut?"selected":""}>${l}</option>`).join("")}</select></div>
- <div><label>Technicien</label><select id="f_t">${db.techs.map(t=>`<option ${t===v.tech?"selected":""}>${esc(t)}</option>`).join("")}</select></div>
+ <div><label>Technicien</label><select id="f_t">${T.map(t=>`<option value="${t.id}" ${t.id===v.techUid?"selected":""}>${esc(t.nom)}</option>`).join("")}</select></div>
  <div><label>Priorité</label><select id="f_pr">${["Normale","Haute","Critique"].map(p=>`<option ${p===v.prio?"selected":""}>${p}</option>`).join("")}</select></div></div>
- <div class="row"><div><label>Début</label><input id="f_d" type="datetime-local" value="${(v.debut||"").slice(0,16)}"></div><div><label>Fin</label><input id="f_f" type="datetime-local" value="${(v.fin||"").slice(0,16)}"></div></div>
+ <div class="row"><div><label>Début</label><input id="f_d" type="datetime-local" value="${esc((v.debut||"").slice(0,16))}"></div><div><label>Fin</label><input id="f_f" type="datetime-local" value="${esc((v.fin||"").slice(0,16))}"></div></div>
  <label>Description / diagnostic</label><textarea id="f_desc" rows="3">${esc(v.desc||"")}</textarea>
  <label>Action réalisée / pièces changées</label><textarea id="f_act" rows="2">${esc(v.action||"")}</textarea>
  <label>Photo (facultatif)</label><input id="f_ph" type="file" accept="image/*" capture="environment">
- ${v.photo?`<img src="${v.photo}" style="max-width:200px;border-radius:8px">`:""}
- <div class="row"><button class="btn" onclick="saveI('${e?e.id:""}')">Enregistrer</button>${e&&role()==="admin"?`<button class="btn ko" onclick="delI('${e.id}')">Supprimer</button>`:""}</div></div>`}
-function pick(b){document.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));b.classList.add("on");$("#f_p").value=b.textContent}
-async function saveI(id){const p=$("#f_p").value;if(!p)return alert("Choisissez un type de panne");
- const s=$("#f_s").value;let fin=$("#f_f").value;if(s==="resolue"&&!fin)fin=new Date().toISOString().slice(0,16);
- const o=id?db.interv.find(i=>i.id===id):{id:Date.now().toString(36),cree:new Date().toISOString()};
- Object.assign(o,{machine:$("#f_m").value,panne:p,statut:s,tech:$("#f_t").value,prio:$("#f_pr").value,debut:$("#f_d").value,fin:fin||"",desc:$("#f_desc").value,action:$("#f_act").value});
+ ${v.photo?`<img src="${v.photo}" style="max-width:220px;border-radius:8px">`:""}
+ <p class="err" id="f_err"></p>
+ <div class="row">${canEdit?`<button class="btn" id="f_save" onclick="saveI('${e?e.id:""}')">Enregistrer</button>`:'<p class="mut">Lecture seule</p>'}${e&&admin()?`<button class="btn ko" onclick="delI('${e.id}')">Supprimer</button>`:""}</div></div>`}
+W.pick=b=>{document.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));b.classList.add("on");$("#f_p").value=b.textContent};
+W.saveI=async id=>{const p=$("#f_p").value;if(!p)return $("#f_err").textContent="Choisissez un type de panne.";
+ const s=$("#f_s").value;let fin=$("#f_f").value;if(s==="resolue"&&!fin)fin=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);
+ const t=T.find(x=>x.id===$("#f_t").value)||{};
+ const o={machine:$("#f_m").value,panne:p,statut:s,techUid:t.id||"",tech:t.nom||"",prio:$("#f_pr").value,debut:$("#f_d").value,fin:fin||"",desc:$("#f_desc").value,action:$("#f_act").value,modifie:new Date().toISOString(),modifiePar:me.uid};
  const f=$("#f_ph").files[0];if(f)o.photo=await shrink(f);
- if(!id)db.interv.unshift(o);save();go("list")}
-function shrink(f){return new Promise(r=>{const im=new Image();im.onload=()=>{const c=document.createElement("canvas"),k=Math.min(1,800/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);r(c.toDataURL("image/jpeg",.7))};im.src=URL.createObjectURL(f)})}
-function delI(id){if(confirm("Supprimer définitivement cette intervention ?")){db.interv=db.interv.filter(i=>i.id!==id);save();go("list")}}
+ $("#f_save").disabled=true;
+ try{if(id)await updateDoc(doc(fs,"pannes",id),o);else await addDoc(collection(fs,"pannes"),{...o,cree:new Date().toISOString(),creePar:me.uid,creeParNom:me.nom||me.email});go("list")}
+ catch(e){$("#f_err").textContent="Enregistrement refusé ("+e.code+").";$("#f_save").disabled=false}};
+const shrink=f=>new Promise(r=>{const im=new Image();im.onload=()=>{const c=document.createElement("canvas"),k=Math.min(1,900/Math.max(im.width,im.height));c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);r(c.toDataURL("image/jpeg",.6))};im.src=URL.createObjectURL(f)});
+W.delI=async id=>{if(confirm("Supprimer définitivement cette intervention ?")){await deleteDoc(doc(fs,"pannes",id));go("list")}};
 
 // ---------- Liste ----------
-function table(l){return l.length?`<div style="overflow-x:auto"><table><tr><th>Date</th><th>Machine</th><th>Panne</th><th>Tech.</th><th>Statut</th><th>Durée</th></tr>${l.map(i=>`<tr onclick="go('new','${i.id}')" style="cursor:pointer"><td>${fmt(i.debut)}</td><td>${esc(mName(i.machine))}</td><td>${esc(i.panne)}${i.prio==="Critique"?" 🔴":""}</td><td>${esc(i.tech)}</td><td><span class="tag t-${i.statut}">${ST[i.statut]}</span></td><td>${dur(i)!=null?dur(i).toFixed(1)+" h":"—"}</td></tr>`).join("")}</table></div>`:'<p class="mut">Aucune intervention</p>'}
-function list(){const l=db.interv.filter(i=>(!filt.panne||i.panne===filt.panne)&&(!filt.statut||i.statut===filt.statut)&&(!filt.machine||i.machine===filt.machine));
+function table(l){return l.length?`<div style="overflow-x:auto"><table><tr><th>Date</th><th>Machine</th><th>Panne</th><th>Tech.</th><th>Statut</th><th>Durée</th></tr>${l.map(i=>`<tr onclick="go('new','${i.id}')" style="cursor:pointer"><td>${fmt(i.debut)}</td><td>${esc(mName(i.machine))}</td><td>${esc(i.panne)}${i.prio==="Critique"?" 🔴":""}</td><td>${esc(i.tech)}</td><td><span class="tag t-${esc(i.statut)}">${ST[i.statut]||esc(i.statut)}</span></td><td>${dur(i)!=null?dur(i).toFixed(1)+" h":"—"}</td></tr>`).join("")}</table></div>`:'<p class="mut">Aucune intervention</p>'}
+const filtered=()=>I.filter(i=>(!filt.panne||i.panne===filt.panne)&&(!filt.statut||i.statut===filt.statut)&&(!filt.machine||i.machine===filt.machine)&&(!filt.tech||i.techUid===filt.tech));
+W.setF=(k,v)=>{filt[k]=v;list()};
+function list(){const l=filtered(),o=(a,k,cur)=>a.map(([v,t])=>`<option value="${esc(v)}" ${v===cur?"selected":""}>${esc(t)}</option>`).join("");
  $("#app").innerHTML=`<div class="card noprint"><div class="row">
- <div><label>Panne</label><select onchange="filt.panne=this.value;list()"><option value="">Toutes</option>${ALL.map(p=>`<option ${p===filt.panne?"selected":""}>${esc(p)}</option>`).join("")}</select></div>
- <div><label>Statut</label><select onchange="filt.statut=this.value;list()"><option value="">Tous</option>${Object.entries(ST).map(([k,v])=>`<option value="${k}" ${k===filt.statut?"selected":""}>${v}</option>`).join("")}</select></div>
- <div><label>Machine</label><select onchange="filt.machine=this.value;list()"><option value="">Toutes</option>${db.machines.map(m=>`<option value="${m.id}" ${m.id===filt.machine?"selected":""}>${esc(m.nom)}</option>`).join("")}</select></div></div>
- <div class="row"><button class="btn sec" onclick="csv(${JSON.stringify(l.map(i=>i.id)).replace(/"/g,"'")})">⬇️ Excel (CSV)</button><button class="btn sec" onclick="print()">📄 PDF</button></div></div>
+ <div><label>Panne</label><select onchange="setF('panne',this.value)"><option value="">Toutes</option>${o(ALL.map(p=>[p,p]),0,filt.panne)}</select></div>
+ <div><label>Statut</label><select onchange="setF('statut',this.value)"><option value="">Tous</option>${o(Object.entries(ST),0,filt.statut)}</select></div>
+ <div><label>Machine</label><select onchange="setF('machine',this.value)"><option value="">Toutes</option>${o(M.map(m=>[m.id,m.nom]),0,filt.machine)}</select></div>
+ <div><label>Technicien</label><select onchange="setF('tech',this.value)"><option value="">Tous</option>${o(T.map(t=>[t.id,t.nom]),0,filt.tech)}</select></div></div>
+ <div class="row"><button class="btn sec" onclick="csv()">⬇️ Excel (CSV)</button><button class="btn sec" onclick="print()">📄 PDF</button></div></div>
  <div class="card"><h3>${l.length} intervention(s)</h3>${table(l)}</div>`}
-function csv(ids){const r=[["Date début","Date fin","Machine","Zone","Panne","Statut","Priorité","Technicien","Durée (h)","Description","Action"]];
- db.interv.filter(i=>ids.includes(i.id)).forEach(i=>{const m=db.machines.find(x=>x.id===i.machine)||{};r.push([fmt(i.debut),fmt(i.fin),m.nom,m.zone,i.panne,ST[i.statut],i.prio,i.tech,dur(i)?.toFixed(1)??"",i.desc,i.action])});
- dl("\ufeff"+r.map(x=>x.map(c=>`"${String(c??"").replace(/"/g,'""')}"`).join(";")).join("\n"),"interventions.csv","text/csv")}
-function dl(t,n,ty){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:ty}));a.download=n;a.click()}
+W.csv=()=>{const r=[["Date début","Date fin","Machine","Zone","Panne","Statut","Priorité","Technicien","Durée (h)","Description","Action"]];
+ filtered().forEach(i=>{const m=M.find(x=>x.id===i.machine)||{};r.push([fmt(i.debut),fmt(i.fin),m.nom,m.zone,i.panne,ST[i.statut],i.prio,i.tech,dur(i)?.toFixed(1)??"",i.desc,i.action])});
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+r.map(x=>x.map(c=>`"${String(c??"").replace(/"/g,'""')}"`).join(";")).join("\n")],{type:"text/csv"}));a.download="interventions.csv";a.click()};
 
 // ---------- Machines ----------
-function mach(){const open=new Set(db.interv.filter(i=>i.statut!=="resolue").map(i=>i.machine));
- $("#app").innerHTML=`${role()==="admin"?`<div class="card noprint"><h3>Ajouter une machine</h3><div class="row"><input id="m_id" placeholder="N° (ex. M012)"><input id="m_n" placeholder="Nom"><input id="m_mo" placeholder="Modèle / fabricant"><input id="m_z" placeholder="Zone / salle"><input id="m_s" placeholder="N° de série"></div><button class="btn" onclick="addM()">Ajouter</button></div>`:""}
- <div class="card"><h3>Parc (${db.machines.length})</h3><table><tr><th>N°</th><th>Nom</th><th>Zone</th><th>Pannes</th><th>État</th></tr>${db.machines.map(m=>`<tr onclick="go('machine','${m.id}')" style="cursor:pointer"><td>${esc(m.id)}</td><td>${esc(m.nom)}<div class="mut">${esc(m.modele)}</div></td><td>${esc(m.zone)}</td><td>${db.interv.filter(i=>i.machine===m.id).length}</td><td>${open.has(m.id)?'<span class="tag t-ouverte">À l\'arrêt</span>':'<span class="tag t-resolue">OK</span>'}</td></tr>`).join("")}</table></div>`}
-function addM(){const id=$("#m_id").value.trim();if(!id)return alert("N° requis");if(db.machines.some(m=>m.id===id))return alert("Ce numéro existe déjà");
- db.machines.push({id,nom:$("#m_n").value||id,modele:$("#m_mo").value,zone:$("#m_z").value,numSerie:$("#m_s").value});save();mach()}
-function machineView(){const m=db.machines.find(x=>x.id===sel);if(!m)return go("mach");const l=db.interv.filter(i=>i.machine===m.id);
+function mach(){const open=new Set(I.filter(i=>i.statut!=="resolue").map(i=>i.machine));
+ $("#app").innerHTML=`${admin()?`<div class="card noprint"><h3>Ajouter une machine</h3><div class="row"><input id="m_id" placeholder="N° (ex. M012)"><input id="m_n" placeholder="Nom"><input id="m_mo" placeholder="Modèle / fabricant"><input id="m_z" placeholder="Zone / salle"><input id="m_s" placeholder="N° de série"></div><p class="err" id="m_err"></p><button class="btn" onclick="addM()">Ajouter</button></div>`:""}
+ <div class="card"><h3>Parc (${M.length})</h3><table><tr><th>N°</th><th>Nom</th><th>Zone</th><th>Pannes</th><th>État</th></tr>${M.map(m=>`<tr onclick="go('machine','${esc(m.id)}')" style="cursor:pointer"><td>${esc(m.id)}</td><td>${esc(m.nom)}<div class="mut">${esc(m.modele)}</div></td><td>${esc(m.zone)}</td><td>${I.filter(i=>i.machine===m.id).length}</td><td>${open.has(m.id)?'<span class="tag t-ouverte">À l\'arrêt</span>':'<span class="tag t-resolue">OK</span>'}</td></tr>`).join("")}</table></div>`}
+W.addM=async()=>{const id=$("#m_id").value.trim().replace(/\//g,"-");if(!id)return $("#m_err").textContent="N° requis.";if(M.some(m=>m.id===id))return $("#m_err").textContent="Ce numéro existe déjà.";
+ try{await setDoc(doc(fs,"machines",id),{nom:$("#m_n").value||id,modele:$("#m_mo").value,zone:$("#m_z").value,numSerie:$("#m_s").value});render(true)}catch(e){$("#m_err").textContent="Refusé ("+e.code+")."}};
+function machineView(){const m=M.find(x=>x.id===sel);if(!m)return go("mach");const l=I.filter(i=>i.machine===m.id);
  $("#app").innerHTML=`<div class="card"><h3>🎰 ${esc(m.nom)} <span class="mut">(${esc(m.id)})</span></h3><p class="mut">${esc(m.modele)} · ${esc(m.zone)} · S/N ${esc(m.numSerie)}</p>
- <div class="row noprint"><button class="btn" onclick="go('new');setTimeout(()=>$('#f_m').value='${m.id}')">➕ Signaler une panne</button><button class="btn sec" onclick="print()">📄 Fiche PDF</button>${role()==="admin"?`<button class="btn ko" onclick="delM('${m.id}')">Supprimer la machine</button>`:""}</div></div>
+ <div class="row noprint"><button class="btn" onclick="_preM='${esc(m.id)}';go('new')">➕ Signaler une panne</button><button class="btn sec" onclick="print()">📄 Fiche PDF</button>${admin()?`<button class="btn ko" onclick="delM('${esc(m.id)}')">Supprimer la machine</button>`:""}</div></div>
  <div class="card"><h3>Pannes récurrentes</h3>${bars(stats(l))}</div><div class="card"><h3>Historique</h3>${table(l)}</div>`}
-function delM(id){if(confirm("Supprimer cette machine ? (son historique est conservé)")){db.machines=db.machines.filter(m=>m.id!==id);save();go("mach")}}
+W.delM=async id=>{if(confirm("Supprimer cette machine ? (son historique est conservé)")){await deleteDoc(doc(fs,"machines",id));go("mach")}};
 
-// ---------- Réglages (admin) ----------
-function settings(){$("#app").innerHTML=`<div class="card"><h3>Techniciens</h3><textarea id="s_t" rows="4">${esc(db.techs.join("\n"))}</textarea><span class="mut">Un nom par ligne</span><br><br><button class="btn" onclick="db.techs=$('#s_t').value.split('\\n').map(s=>s.trim()).filter(Boolean);save();alert('Enregistré')">Enregistrer</button></div>
- <div class="card"><h3>Sauvegarde & transfert entre appareils</h3><p class="mut">Les données sont stockées sur cet appareil. Exportez-les régulièrement, et importez le fichier sur un autre appareil pour les y retrouver.</p>
- <div class="row"><button class="btn" onclick="dl(JSON.stringify(db),'jackpot-sauvegarde-'+new Date().toISOString().slice(0,10)+'.json','application/json')">⬇️ Exporter</button>
- <label class="btn sec" style="text-align:center">⬆️ Importer<input type="file" accept=".json" class="hidden" onchange="imp(this.files[0])"></label></div></div>`}
-function imp(f){const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.machines||!d.interv)throw 0;if(confirm("Remplacer les données actuelles par celles du fichier ?")){db=d;save();go("dash")}}catch(e){alert("Fichier invalide")}};r.readAsText(f)}
+// ---------- Équipe (admin) ----------
+function team(){$("#app").innerHTML=`<div class="card noprint"><h3>Créer un compte technicien</h3>
+ <div class="row"><input id="t_n" placeholder="Nom complet"><input id="t_e" type="email" placeholder="E-mail"><input id="t_p" type="text" placeholder="Mot de passe provisoire (6 car. min.)"></div>
+ <label><input type="checkbox" id="t_a" style="width:auto"> Administrateur</label>
+ <p class="err" id="t_err"></p><button class="btn" id="t_btn" onclick="addT()">Créer le compte</button>
+ <p class="mut">Communiquez l'e-mail et le mot de passe provisoire au technicien. Il pourra le changer avec « Mot de passe oublié ? » sur l'écran de connexion.</p></div>
+ <div class="card"><h3>Équipe (${T.length})</h3><table><tr><th>Nom</th><th>E-mail</th><th>Rôle</th><th></th></tr>${T.map(t=>`<tr><td>${esc(t.nom)}</td><td>${esc(t.email)}</td><td>${t.role==="admin"?"Admin":"Technicien"}</td><td>${t.id===me.uid?'<span class="mut">vous</span>':`<button class="btn sec sm" onclick="roleT('${t.id}')">${t.role==="admin"?"→ Technicien":"→ Admin"}</button> <button class="btn ko sm" onclick="delT('${t.id}')">Retirer l'accès</button>`}</td></tr>`).join("")}</table></div>`}
+W.addT=async()=>{const n=$("#t_n").value.trim(),e=$("#t_e").value.trim(),p=$("#t_p").value,err=$("#t_err");
+ if(!n||!e||p.length<6)return err.textContent="Nom, e-mail et mot de passe (6 caractères min.) requis.";
+ $("#t_btn").disabled=true;err.textContent="Création…";
+ try{const c=await createUserWithEmailAndPassword(auth2,e,p);
+  await setDoc(doc(fs,"techniciens",c.user.uid),{nom:n,email:e,role:$("#t_a").checked?"admin":"technicien",cree:new Date().toISOString()});
+  await signOut(auth2);alert("Compte créé pour "+n+".\nE-mail : "+e);render(true)}
+ catch(x){err.textContent=x.code==="auth/email-already-in-use"?"Cet e-mail a déjà un compte. Retirez-le d'abord dans la console Firebase, ou utilisez un autre e-mail.":x.code==="auth/invalid-email"?"E-mail invalide.":"Erreur : "+x.code;$("#t_btn").disabled=false}};
+W.roleT=async id=>{const t=T.find(x=>x.id===id);await updateDoc(doc(fs,"techniciens",id),{role:t.role==="admin"?"technicien":"admin"})};
+W.delT=async id=>{const t=T.find(x=>x.id===id);if(confirm("Retirer l'accès de "+t.nom+" ? Il ne pourra plus se connecter. Ses interventions sont conservées."))await deleteDoc(doc(fs,"techniciens",id))};
 
-// ---------- Installation (PWA) ----------
+// ---------- Installation ----------
 let dp;addEventListener("beforeinstallprompt",e=>{e.preventDefault();dp=e;$("#install").style.display="inline-block"});
 $("#install").onclick=async()=>{if(dp){dp.prompt();await dp.userChoice;dp=null;$("#install").style.display="none"}};
-if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
-render();
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>
 </html>
