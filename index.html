@@ -47,7 +47,7 @@ import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,co
 
 const cfg={apiKey:"AIzaSyBENAs_7zlCjnZtk07Ft-cR2vy7r-IaTWM",authDomain:"maintenance-jackpot.firebaseapp.com",projectId:"maintenance-jackpot",storageBucket:"maintenance-jackpot.firebasestorage.app",messagingSenderId:"206491494579",appId:"1:206491494579:web:0ed7fba32c6238e90668c6"};
 const fb=initializeApp(cfg),auth=getAuth(fb);
-const fs=initializeFirestore(fb,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
+const fs=initializeFirestore(fb,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})},"default");
 const sec=initializeApp(cfg,"creation"),auth2=getAuth(sec); // sert à créer des comptes sans déconnecter l'admin
 
 const PANNES={"Affichage":["Écran","Pas d'affichage"],"Système / CPU":["Force RAM Clear","Fatal Error","Backplane","CPU","Computer","Low Battery"],"Boutons & Commandes":["Bouton Start","Bouton Collecte","Bouton","Keyboard Missing"],"Réseau":["IP Address Missing","Lost Connection with Host"],"Sécurité & Matériel":["Serrure","Monnayeur","Lecteur de billets","Alimentation","Câblage"]};
