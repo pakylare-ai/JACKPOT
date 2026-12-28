@@ -43,7 +43,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;borde
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUserWithEmailAndPassword,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,setDoc,addDoc,updateDoc,deleteDoc,getDoc} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,setDoc,addDoc,updateDoc,deleteDoc,getDoc,writeBatch} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 const cfg={apiKey:"AIzaSyBENAs_7zlCjnZtk07Ft-cR2vy7r-IaTWM",authDomain:"maintenance-jackpot.firebaseapp.com",projectId:"maintenance-jackpot",storageBucket:"maintenance-jackpot.firebasestorage.app",messagingSenderId:"206491494579",appId:"1:206491494579:web:0ed7fba32c6238e90668c6"};
 const fb=initializeApp(cfg),auth=getAuth(fb);
@@ -56,7 +56,7 @@ let me=null,M=[],I=[],T=[],unsub=[],view="dash",sel=null,filt={panne:"",statut:"
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=d=>d?new Date(d).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}):"—";
 const dur=i=>i.fin&&i.debut?(new Date(i.fin)-new Date(i.debut))/36e5:null;
-const admin=()=>me?.role==="admin",mName=id=>(M.find(m=>m.id===id)||{nom:id||"—"}).nom;
+const admin=()=>me?.role==="admin",mName=id=>{const m=M.find(m=>m.id===id);return m?(m.machine||m.nom||m.id)+(m.salle?" ("+m.salle+")":""):(id||"—")};
 const W=window;
 
 // ---------- Connexion ----------
@@ -73,7 +73,7 @@ W.logout=()=>signOut(auth);
 onAuthStateChanged(auth,async u=>{unsub.forEach(f=>f());unsub=[];me=null;
  if(!u)return loginView();
  let p;try{p=await getDoc(doc(fs,"techniciens",u.uid))}catch(e){p=null}
- if(!p||!p.exists()){await signOut(auth);return loginView("Ce compte n'a pas (ou plus) accès à l'application. Contactez l'administrateur.")}
+ if(!p||!p.exists()||p.data().actif===false){await signOut(auth);return loginView("Ce compte n'a pas (ou plus) accès à l'application. Contactez l'administrateur.")}
  me={uid:u.uid,...p.data()};
  $("#who").innerHTML=`${esc(me.nom||me.email)}<br><a href="#" style="color:var(--acc)" onclick="logout();return false">Déconnexion</a>`;
  const live=(c,set)=>unsub.push(onSnapshot(collection(fs,c),s=>{set(s.docs.map(d=>({id:d.id,...d.data()})));render()},e=>console.warn(c,e.code)));
@@ -88,7 +88,7 @@ function nav(){const t=[["dash","📊","Tableau"],["new","➕","Panne"],["list",
  $("#nav").innerHTML=t.map(([v,i,l])=>`<button class="${view===v?"on":""}" onclick="go('${v}')"><b>${i}</b>${l}</button>`).join("")}
 W.go=(v,s)=>{view=v;sel=s??null;render(true);scrollTo(0,0)};
 function render(force){if(!me)return;
- const a=document.activeElement; if(!force&&(view==="new"||view==="team"||view==="mach")&&a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return; // ne pas effacer une saisie en cours
+ const a=document.activeElement; if(!force&&(view==="new"||view==="team"||view==="mach"||view==="machine")&&a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return; // ne pas effacer une saisie en cours
  nav();({dash,new:form,list,mach,team,machine:machineView}[view]||dash)()}
 
 // ---------- Tableau de bord ----------
@@ -114,11 +114,11 @@ function form(){const e=sel?I.find(i=>i.id===sel):null,v=e||{statut:"ouverte",de
  const canEdit=!e||admin()||e.creePar===me.uid||e.techUid===me.uid;
  if(!M.length){$("#app").innerHTML=`<div class="card"><p>Aucune machine enregistrée.</p>${admin()?`<button class="btn" onclick="go('mach')">Ajouter des machines</button>`:'<p class="mut">Demandez à l\'administrateur d\'ajouter les machines.</p>'}</div>`;return}
  $("#app").innerHTML=`<div class="card"><h3>${e?"Fiche":"Nouvelle"} d'intervention</h3>${e?`<p class="mut">Créée le ${fmt(e.cree)} par ${esc(e.creeParNom||"—")}</p>`:""}
- <label>Machine</label><select id="f_m">${M.map(m=>`<option value="${esc(m.id)}" ${m.id===v.machine?"selected":""}>${esc(m.id)} – ${esc(m.nom)} (${esc(m.zone)})</option>`).join("")}</select>
+ <label>Machine</label><select id="f_m">${M.map(m=>`<option value="${esc(m.id)}" ${m.id===v.machine?"selected":""}>${esc(mName(m.id))}${m.jeu?" – "+esc(m.jeu):""}</option>`).join("")}</select>
  <label>Type de panne (1 clic)</label>${Object.entries(PANNES).map(([c,l])=>`<div class="cat">${c}</div><div class="chips">${l.map(p=>`<button type="button" class="chip ${p===v.panne?"on":""}" onclick="pick(this)">${esc(p)}</button>`).join("")}</div>`).join("")}
  <input id="f_p" type="hidden" value="${esc(v.panne||"")}">
  <div class="row"><div><label>Statut</label><select id="f_s">${Object.entries(ST).map(([k,l])=>`<option value="${k}" ${k===v.statut?"selected":""}>${l}</option>`).join("")}</select></div>
- <div><label>Technicien</label><select id="f_t">${T.map(t=>`<option value="${t.id}" ${t.id===v.techUid?"selected":""}>${esc(t.nom)}</option>`).join("")}</select></div>
+ <div><label>Technicien</label><select id="f_t">${T.map(t=>`${t.actif===false&&t.id!==v.techUid?"":`<option value="${t.id}" ${t.id===v.techUid?"selected":""}>${esc(t.nom)}</option>`}`).join("")}</select></div>
  <div><label>Priorité</label><select id="f_pr">${["Normale","Haute","Critique"].map(p=>`<option ${p===v.prio?"selected":""}>${p}</option>`).join("")}</select></div></div>
  <div class="row"><div><label>Début</label><input id="f_d" type="datetime-local" value="${esc((v.debut||"").slice(0,16))}"></div><div><label>Fin</label><input id="f_f" type="datetime-local" value="${esc((v.fin||"").slice(0,16))}"></div></div>
  <label>Description / diagnostic</label><textarea id="f_desc" rows="3">${esc(v.desc||"")}</textarea>
@@ -147,23 +147,51 @@ function list(){const l=filtered(),o=(a,k,cur)=>a.map(([v,t])=>`<option value="$
  $("#app").innerHTML=`<div class="card noprint"><div class="row">
  <div><label>Panne</label><select onchange="setF('panne',this.value)"><option value="">Toutes</option>${o(ALL.map(p=>[p,p]),0,filt.panne)}</select></div>
  <div><label>Statut</label><select onchange="setF('statut',this.value)"><option value="">Tous</option>${o(Object.entries(ST),0,filt.statut)}</select></div>
- <div><label>Machine</label><select onchange="setF('machine',this.value)"><option value="">Toutes</option>${o(M.map(m=>[m.id,m.nom]),0,filt.machine)}</select></div>
+ <div><label>Machine</label><select onchange="setF('machine',this.value)"><option value="">Toutes</option>${o(M.map(m=>[m.id,mName(m.id)]),0,filt.machine)}</select></div>
  <div><label>Technicien</label><select onchange="setF('tech',this.value)"><option value="">Tous</option>${o(T.map(t=>[t.id,t.nom]),0,filt.tech)}</select></div></div>
  <div class="row"><button class="btn sec" onclick="csv()">⬇️ Excel (CSV)</button><button class="btn sec" onclick="print()">📄 PDF</button></div></div>
  <div class="card"><h3>${l.length} intervention(s)</h3>${table(l)}</div>`}
-W.csv=()=>{const r=[["Date début","Date fin","Machine","Zone","Panne","Statut","Priorité","Technicien","Durée (h)","Description","Action"]];
- filtered().forEach(i=>{const m=M.find(x=>x.id===i.machine)||{};r.push([fmt(i.debut),fmt(i.fin),m.nom,m.zone,i.panne,ST[i.statut],i.prio,i.tech,dur(i)?.toFixed(1)??"",i.desc,i.action])});
+W.csv=()=>{const r=[["Date début","Date fin","Machine","Salle","Panne","Statut","Priorité","Technicien","Durée (h)","Description","Action"]];
+ filtered().forEach(i=>{const m=M.find(x=>x.id===i.machine)||{};r.push([fmt(i.debut),fmt(i.fin),m.machine||m.nom,m.salle||m.zone,i.panne,ST[i.statut],i.prio,i.tech,dur(i)?.toFixed(1)??"",i.desc,i.action])});
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+r.map(x=>x.map(c=>`"${String(c??"").replace(/"/g,'""')}"`).join(";")).join("\n")],{type:"text/csv"}));a.download="interventions.csv";a.click()};
 
 // ---------- Machines ----------
-function mach(){const open=new Set(I.filter(i=>i.statut!=="resolue").map(i=>i.machine));
- $("#app").innerHTML=`${admin()?`<div class="card noprint"><h3>Ajouter une machine</h3><div class="row"><input id="m_id" placeholder="N° (ex. M012)"><input id="m_n" placeholder="Nom"><input id="m_mo" placeholder="Modèle / fabricant"><input id="m_z" placeholder="Zone / salle"><input id="m_s" placeholder="N° de série"></div><p class="err" id="m_err"></p><button class="btn" onclick="addM()">Ajouter</button></div>`:""}
- <div class="card"><h3>Parc (${M.length})</h3><table><tr><th>N°</th><th>Nom</th><th>Zone</th><th>Pannes</th><th>État</th></tr>${M.map(m=>`<tr onclick="go('machine','${esc(m.id)}')" style="cursor:pointer"><td>${esc(m.id)}</td><td>${esc(m.nom)}<div class="mut">${esc(m.modele)}</div></td><td>${esc(m.zone)}</td><td>${I.filter(i=>i.machine===m.id).length}</td><td>${open.has(m.id)?'<span class="tag t-ouverte">À l\'arrêt</span>':'<span class="tag t-resolue">OK</span>'}</td></tr>`).join("")}</table></div>`}
-W.addM=async()=>{const id=$("#m_id").value.trim().replace(/\//g,"-");if(!id)return $("#m_err").textContent="N° requis.";if(M.some(m=>m.id===id))return $("#m_err").textContent="Ce numéro existe déjà.";
- try{await setDoc(doc(fs,"machines",id),{nom:$("#m_n").value||id,modele:$("#m_mo").value,zone:$("#m_z").value,numSerie:$("#m_s").value});render(true)}catch(e){$("#m_err").textContent="Refusé ("+e.code+")."}};
+const MF=[["salle","Salle"],["ville","Ville"],["outlet","Outlet"],["machine","Machine"],["numSerie","N° Serie"],["mac","Address Mac"],["jeu","Jeu"],["certificat","Certificat"],["modeleMas","Modèle Mas"],["numSerieMas","N° serie Mas"]];
+let mq="";W.setMQ=v=>{mq=v.toLowerCase();mach(true)};
+function mach(keepSearch){const open=new Set(I.filter(i=>i.statut!=="resolue").map(i=>i.machine));
+ const l=M.filter(m=>!mq||MF.some(([k])=>String(m[k]??"").toLowerCase().includes(mq))||String(m.nom||"").toLowerCase().includes(mq));
+ if(keepSearch&&$("#m_list")){$("#m_list").innerHTML=mtable(l,open);return}
+ $("#app").innerHTML=`${admin()?`<div class="card noprint"><h3>Ajouter une machine</h3><div class="row">${MF.map(([k,t])=>`<div><label>${t}</label><input id="mf_${k}"></div>`).join("")}</div>
+ <p class="err" id="m_err"></p><div class="row"><button class="btn" onclick="saveM()">Ajouter</button></div></div>
+ <div class="card noprint"><h3>Importer un fichier Excel</h3><p class="mut">Fichier .xlsx, .xls ou .csv avec les colonnes dans cet ordre : ${MF.map(f=>f[1]).join(" ; ")}. La 1<sup>re</sup> ligne doit contenir les titres. Une machine dont le N° Serie existe déjà est mise à jour.</p>
+ <div class="row"><label class="btn" style="text-align:center;color:#111">📥 Choisir le fichier<input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="impM(this.files[0]);this.value=''"></label><button class="btn sec" onclick="modele()">⬇️ Modèle vierge</button></div><p id="imp_msg" class="mut"></p></div>`:""}
+ <div class="card"><h3>Parc (${M.length})</h3><input placeholder="🔍 Rechercher (salle, ville, jeu, N° série…)" value="${esc(mq)}" oninput="setMQ(this.value)"><div id="m_list" style="overflow-x:auto">${mtable(l,open)}</div></div>`}
+function mtable(l,open){return `<table><tr><th>Machine</th><th>Salle</th><th>Ville</th><th>Outlet</th><th>Jeu</th><th>N° Serie</th><th>Pannes</th><th>État</th></tr>${l.map(m=>`<tr onclick="go('machine','${esc(m.id)}')" style="cursor:pointer"><td>${esc(m.machine||m.nom||m.id)}</td><td>${esc(m.salle||m.zone)}</td><td>${esc(m.ville)}</td><td>${esc(m.outlet)}</td><td>${esc(m.jeu)}</td><td>${esc(m.numSerie)}</td><td>${I.filter(i=>i.machine===m.id).length}</td><td>${open.has(m.id)?'<span class="tag t-ouverte">À l\'arrêt</span>':'<span class="tag t-resolue">OK</span>'}</td></tr>`).join("")}</table>`}
+const mid=s=>String(s||"").trim().replace(/[\/\s#?]+/g,"-").slice(0,120);
+W.saveM=async id=>{const o={};MF.forEach(([k])=>o[k]=($("#mf_"+k)?.value||"").trim());const err=$("#m_err");
+ if(!o.machine)return err.textContent="Le champ « Machine » est obligatoire.";
+ o.nom=o.machine;o.zone=o.salle;
+ const nid=id||mid(o.numSerie||o.machine);
+ if(!id&&M.some(m=>m.id===nid))return err.textContent="Une machine avec ce N° Serie (ou ce nom) existe déjà.";
+ try{await setDoc(doc(fs,"machines",nid),o,{merge:true});if(id)go("machine",id);else{MF.forEach(([k])=>$("#mf_"+k).value="");err.textContent="";render(true)}}catch(e){err.textContent="Refusé ("+e.code+")."}};
+W.modele=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+MF.map(f=>f[1]).join(";")+"\n"],{type:"text/csv"}));a.download="modele-machines.csv";a.click()};
+const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+function loadXLSX(){return window.XLSX?Promise.resolve():new Promise((r,j)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";s.onload=r;s.onerror=()=>j(new Error("Lecteur Excel non chargé (connexion ?)"));document.head.appendChild(s)})}
+W.impM=async f=>{const msg=$("#imp_msg");if(!f)return;msg.textContent="Lecture du fichier…";
+ try{await loadXLSX();const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:"",raw:false}).filter(r=>r.some(c=>String(c).trim()));
+  if(rows.length<2)return msg.textContent="Le fichier ne contient aucune ligne de données.";
+  const head=rows[0].map(norm),idx=MF.map(([k,t],i)=>{const j=head.indexOf(norm(t));return j>=0?j:i}); // par titre, sinon par ordre
+  const items=rows.slice(1).map(r=>{const o={};MF.forEach(([k],i)=>o[k]=String(r[idx[i]]??"").trim());o.nom=o.machine;o.zone=o.salle;return o}).filter(o=>o.machine||o.numSerie);
+  if(!items.length)return msg.textContent="Aucune ligne avec « Machine » ou « N° Serie ».";
+  if(!confirm(items.length+" machine(s) trouvée(s) dans le fichier. Importer ?"))return msg.textContent="Import annulé.";
+  let n=0;for(let i=0;i<items.length;i+=400){const b=writeBatch(fs);items.slice(i,i+400).forEach(o=>{if(!o.machine)o.machine=o.nom=o.numSerie;b.set(doc(fs,"machines",mid(o.numSerie||o.machine)),o,{merge:true})});await b.commit();n+=Math.min(400,items.length-i);msg.textContent=n+" / "+items.length+" importée(s)…"}
+  msg.textContent="✅ "+items.length+" machine(s) importée(s) ou mise(s) à jour.";
+ }catch(e){msg.textContent="Erreur : "+(e.code||e.message)}};
 function machineView(){const m=M.find(x=>x.id===sel);if(!m)return go("mach");const l=I.filter(i=>i.machine===m.id);
- $("#app").innerHTML=`<div class="card"><h3>🎰 ${esc(m.nom)} <span class="mut">(${esc(m.id)})</span></h3><p class="mut">${esc(m.modele)} · ${esc(m.zone)} · S/N ${esc(m.numSerie)}</p>
- <div class="row noprint"><button class="btn" onclick="_preM='${esc(m.id)}';go('new')">➕ Signaler une panne</button><button class="btn sec" onclick="print()">📄 Fiche PDF</button>${admin()?`<button class="btn ko" onclick="delM('${esc(m.id)}')">Supprimer la machine</button>`:""}</div></div>
+ $("#app").innerHTML=`<div class="card"><h3>🎰 ${esc(m.machine||m.nom||m.id)}</h3>
+ ${admin()?`<div class="row">${MF.map(([k,t])=>`<div><label>${t}</label><input id="mf_${k}" value="${esc(m[k]??(k==="salle"?m.zone:k==="machine"?m.nom:""))}"></div>`).join("")}</div><p class="err" id="m_err"></p>`
+ :`<table>${MF.map(([k,t])=>`<tr><td class="mut">${t}</td><td>${esc(m[k]??"")}</td></tr>`).join("")}</table>`}
+ <div class="row noprint">${admin()?`<button class="btn" onclick="saveM('${esc(m.id)}')">💾 Enregistrer</button>`:""}<button class="btn" onclick="_preM='${esc(m.id)}';go('new')">➕ Signaler une panne</button><button class="btn sec" onclick="print()">📄 Fiche PDF</button>${admin()?`<button class="btn ko" onclick="delM('${esc(m.id)}')">Supprimer</button>`:""}</div></div>
  <div class="card"><h3>Pannes récurrentes</h3>${bars(stats(l))}</div><div class="card"><h3>Historique</h3>${table(l)}</div>`}
 W.delM=async id=>{if(confirm("Supprimer cette machine ? (son historique est conservé)")){await deleteDoc(doc(fs,"machines",id));go("mach")}};
 
@@ -173,7 +201,7 @@ function team(){$("#app").innerHTML=`<div class="card noprint"><h3>Créer un com
  <label><input type="checkbox" id="t_a" style="width:auto"> Administrateur</label>
  <p class="err" id="t_err"></p><button class="btn" id="t_btn" onclick="addT()">Créer le compte</button>
  <p class="mut">Communiquez l'e-mail et le mot de passe provisoire au technicien. Il pourra le changer avec « Mot de passe oublié ? » sur l'écran de connexion.</p></div>
- <div class="card"><h3>Équipe (${T.length})</h3><table><tr><th>Nom</th><th>E-mail</th><th>Rôle</th><th></th></tr>${T.map(t=>`<tr><td>${esc(t.nom)}</td><td>${esc(t.email)}</td><td>${t.role==="admin"?"Admin":"Technicien"}</td><td>${t.id===me.uid?'<span class="mut">vous</span>':`<button class="btn sec sm" onclick="roleT('${t.id}')">${t.role==="admin"?"→ Technicien":"→ Admin"}</button> <button class="btn ko sm" onclick="delT('${t.id}')">Retirer l'accès</button>`}</td></tr>`).join("")}</table></div>`}
+ <div class="card"><h3>Équipe (${T.length})</h3><div style="overflow-x:auto"><table><tr><th>Nom</th><th>E-mail</th><th>Rôle</th><th>Accès</th><th></th></tr>${T.map(t=>{const off=t.actif===false;return `<tr style="${off?"opacity:.55":""}"><td>${esc(t.nom)}</td><td>${esc(t.email)}</td><td>${t.role==="admin"?"Admin":"Technicien"}</td><td>${off?'<span class="tag t-ouverte">Bloqué</span>':'<span class="tag t-resolue">Actif</span>'}</td><td>${t.id===me.uid?'<span class="mut">vous</span>':`${off?"":`<button class="btn sec sm" onclick="roleT('${t.id}')">${t.role==="admin"?"→ Technicien":"→ Admin"}</button> `}<button class="btn ${off?"":"ko "}sm" onclick="accT('${t.id}')">${off?"Redonner l'accès":"Retirer l'accès"}</button>`}</td></tr>`}).join("")}</table></div></div>`}
 W.addT=async()=>{const n=$("#t_n").value.trim(),e=$("#t_e").value.trim(),p=$("#t_p").value,err=$("#t_err");
  if(!n||!e||p.length<6)return err.textContent="Nom, e-mail et mot de passe (6 caractères min.) requis.";
  $("#t_btn").disabled=true;err.textContent="Création…";
@@ -182,7 +210,7 @@ W.addT=async()=>{const n=$("#t_n").value.trim(),e=$("#t_e").value.trim(),p=$("#t
   await signOut(auth2);alert("Compte créé pour "+n+".\nE-mail : "+e);render(true)}
  catch(x){err.textContent=x.code==="auth/email-already-in-use"?"Cet e-mail a déjà un compte. Retirez-le d'abord dans la console Firebase, ou utilisez un autre e-mail.":x.code==="auth/invalid-email"?"E-mail invalide.":"Erreur : "+x.code;$("#t_btn").disabled=false}};
 W.roleT=async id=>{const t=T.find(x=>x.id===id);await updateDoc(doc(fs,"techniciens",id),{role:t.role==="admin"?"technicien":"admin"})};
-W.delT=async id=>{const t=T.find(x=>x.id===id);if(confirm("Retirer l'accès de "+t.nom+" ? Il ne pourra plus se connecter. Ses interventions sont conservées."))await deleteDoc(doc(fs,"techniciens",id))};
+W.accT=async id=>{const t=T.find(x=>x.id===id),off=t.actif===false;if(confirm(off?"Redonner l'accès à "+t.nom+" ?":"Retirer l'accès de "+t.nom+" ? Il ne pourra plus se connecter. Ses interventions sont conservées."))await updateDoc(doc(fs,"techniciens",id),{actif:off})};
 
 // ---------- Installation ----------
 let dp;addEventListener("beforeinstallprompt",e=>{e.preventDefault();dp=e;$("#install").style.display="inline-block"});
