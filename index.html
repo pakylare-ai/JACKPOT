@@ -37,7 +37,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;borde
 </style>
 </head>
 <body>
-<header><h1 style="line-height:0"><img src="logo.png" alt="Jackpot" style="height:44px"></h1><button class="btn sec sm" id="install">Installer</button><div id="who"></div></header>
+<header><h1 style="line-height:0"><img src="logo.png" alt="Jackpot" style="height:44px"></h1><button class="btn sec sm" id="install">Installer</button><button class="btn sec sm" id="lang">EN</button><div id="who"></div></header>
 <main id="app"><p class="mut">Chargement…</p></main>
 <nav id="nav"></nav>
 <script type="module">
@@ -119,7 +119,7 @@ function form(){const e=sel?I.find(i=>i.id===sel):null,v=e||{statut:"ouverte",de
  <div class="cat">Autre panne (si absente de la liste)</div><input id="f_pa" placeholder="✏️ Saisir la panne" value="${esc(v.panne&&!ALL.includes(v.panne)?v.panne:"")}" oninput="cpick(this.value)" autocomplete="off"><input id="f_p" type="hidden" value="${esc(v.panne||"")}">
  <div class="row"><div><label>Statut</label><select id="f_s">${Object.entries(ST).map(([k,l])=>`<option value="${k}" ${k===v.statut?"selected":""}>${l}</option>`).join("")}</select></div>
  <div><label>Technicien</label><select id="f_t">${T.map(t=>`${t.actif===false&&t.id!==v.techUid?"":`<option value="${t.id}" ${t.id===v.techUid?"selected":""}>${esc(t.nom)}</option>`}`).join("")}</select></div>
- <div><label>Priorité</label><select id="f_pr">${["Normale","Haute","Critique"].map(p=>`<option ${p===v.prio?"selected":""}>${p}</option>`).join("")}</select></div></div>
+ <div><label>Priorité</label><select id="f_pr">${["Normale","Haute","Critique"].map(p=>`<option value="${p}" ${p===v.prio?"selected":""}>${p}</option>`).join("")}</select></div></div>
  <div class="row"><div><label>Début</label><input id="f_d" type="datetime-local" value="${esc((v.debut||"").slice(0,16))}"></div><div><label>Fin</label><input id="f_f" type="datetime-local" value="${esc((v.fin||"").slice(0,16))}"></div></div>
  <label>Description / diagnostic</label><textarea id="f_desc" rows="3">${esc(v.desc||"")}</textarea>
  <label>Action réalisée / pièces changées</label><textarea id="f_act" rows="2">${esc(v.action||"")}</textarea>
@@ -219,6 +219,33 @@ W.accT=async id=>{const t=T.find(x=>x.id===id),off=t.actif===false;if(confirm(of
 let dp;addEventListener("beforeinstallprompt",e=>{e.preventDefault();dp=e;$("#install").style.display="inline-block"});
 $("#install").onclick=async()=>{if(dp){dp.prompt();await dp.userChoice;dp=null;$("#install").style.display="none"}};
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+<script>
+(()=>{const D={"Connexion":"Sign in","E-mail":"Email","Mot de passe":"Password","Se connecter":"Sign in","Mot de passe oublié ?":"Forgot password?","Déconnexion":"Sign out","Chargement…":"Loading…","Installer":"Install",
+"Tableau":"Dashboard","Panne":"Fault","Interventions":"Interventions","Machines":"Machines","Équipe":"Team",
+"Pannes ouvertes":"Open faults","Machines à l'arrêt":"Machines down","Disponibilité du parc":"Fleet availability","Temps moyen de réparation":"Mean time to repair","Pannes par type":"Faults by type","Machines les plus en panne":"Most faulty machines","Pannes en cours":"Ongoing faults","📄 Rapport PDF":"📄 PDF report","Aucune donnée":"No data","Aucune intervention":"No interventions",
+"Nouvelle d'intervention":"New intervention","Fiche d'intervention":"Intervention record","Machine":"Machine","Type de panne (1 clic)":"Fault type (1 click)","Autre panne (si absente de la liste)":"Other fault (if not in the list)","Statut":"Status","Technicien":"Technician","Priorité":"Priority","Début":"Start","Fin":"End","Description / diagnostic":"Description / diagnosis","Action réalisée / pièces changées":"Action taken / parts replaced","Photo (facultatif)":"Photo (optional)","Enregistrer":"Save","Supprimer":"Delete","Lecture seule":"Read only",
+"Ouverte":"Open","En cours":"In progress","Résolue":"Resolved","Normale":"Normal","Haute":"High","Critique":"Critical",
+"Affichage":"Display","Système / CPU":"System / CPU","Boutons & Commandes":"Buttons & Controls","Réseau":"Network","Sécurité & Matériel":"Security & Hardware",
+"Date":"Date","Tech.":"Tech.","Durée":"Duration","Toutes":"All","Tous":"All","⬇️ Excel (CSV)":"⬇️ Excel (CSV)","📄 PDF":"📄 PDF",
+"Ajouter une machine":"Add a machine","Ajouter":"Add","Importer un fichier Excel":"Import an Excel file","📥 Choisir le fichier":"📥 Choose file","⬇️ Modèle vierge":"⬇️ Blank template","🗑️ Supprimer toutes les machines":"🗑️ Delete all machines",
+"Salle":"Room","Ville":"City","Outlet":"Outlet","N° Serie":"Serial No.","Address Mac":"MAC address","Jeu":"Game","Certificat":"Certificate","Modèle Mas":"Machine model","N° serie Mas":"Machine serial No.","Pannes":"Faults","État":"Status","À l'arrêt":"Down","OK":"OK",
+"💾 Enregistrer":"💾 Save","➕ Signaler une panne":"➕ Report a fault","📄 Fiche PDF":"📄 PDF sheet","Pannes récurrentes":"Recurring faults","Historique":"History","Aucune machine enregistrée.":"No machines registered.","Ajouter des machines":"Add machines","Demandez à l'administrateur d'ajouter les machines.":"Ask the administrator to add the machines.",
+"Créer un compte technicien":"Create a technician account","Créer le compte":"Create account","Administrateur":"Administrator","Nom":"Name","Rôle":"Role","Accès":"Access","Actif":"Active","Bloqué":"Blocked","Admin":"Admin","vous":"you","→ Technicien":"→ Technician","→ Admin":"→ Admin","Retirer l'accès":"Remove access","Redonner l'accès":"Restore access",
+"Communiquez l'e-mail et le mot de passe provisoire au technicien. Il pourra le changer avec « Mot de passe oublié ? » sur l'écran de connexion.":"Give the technician their email and temporary password. They can change it with “Forgot password?” on the sign-in screen.",
+"E-mail ou mot de passe incorrect.":"Incorrect email or password.","Ce compte n'a pas (ou plus) accès à l'application. Contactez l'administrateur.":"This account has no (or no longer) access to the app. Contact the administrator.",
+"Choisissez une panne dans la liste ou saisissez-la dans « Autre panne ».":"Choose a fault from the list or type it in “Other fault”.","Le champ « Machine » est obligatoire.":"The “Machine” field is required.","Aucune machine trouvée":"No machine found","Import annulé.":"Import cancelled.","Suppression annulée.":"Deletion cancelled.","Aucune machine à supprimer.":"No machines to delete.","Saisissez d'abord votre e-mail.":"Enter your email first.","Création…":"Creating…","Lecture du fichier…":"Reading file…","E-mail invalide.":"Invalid email.","Nom, e-mail et mot de passe (6 caractères min.) requis.":"Name, email and password (min. 6 characters) required.",
+"Supprimer définitivement cette intervention ?":"Permanently delete this intervention?","Supprimer cette machine ? (son historique est conservé)":"Delete this machine? (its history is kept)"};
+const P=[[/^Parc \((\d+)\)$/,"Fleet ($1)"],[/^Équipe \((\d+)\)$/,"Team ($1)"],[/^(\d+) intervention\(s\)$/,"$1 intervention(s)"],[/^Interventions \(30 j\)$/,"Interventions (30 d)"],[/^Créée le (.*) par (.*)$/,"Created on $1 by $2"],[/^(\d+) machine\(s\) trouvée\(s\) dans le fichier\. Importer \?$/,"$1 machine(s) found in the file. Import?"],[/^✅ (\d+) machine\(s\) importée\(s\) ou mise\(s\) à jour\.$/,"✅ $1 machine(s) imported or updated."],[/^✅ (\d+) machine\(s\) supprimée\(s\)\.$/,"✅ $1 machine(s) deleted."],[/^Fichier \.xlsx(.*)$/s,"File .xlsx, .xls or .csv with columns in this order: Room ; City ; Outlet ; Machine ; Serial No. ; MAC address ; Game ; Certificate ; Machine model ; Machine serial No. The first row must contain the headers. A machine whose Serial No. already exists is updated."],[/^Compte créé pour (.*)\.\nE-mail : (.*)$/s,"Account created for $1.\nEmail: $2"],[/^Un e-mail de réinitialisation a été envoyé à (.*)$/,"A reset email has been sent to $1"],[/^Retirer l'accès de (.*) \? Il ne pourra plus se connecter\. Ses interventions sont conservées\.$/,"Remove access for $1? They will no longer be able to sign in. Their interventions are kept."],[/^Redonner l'accès à (.*) \?$/,"Restore access for $1?"],[/^Cette action supprime les (\d+) machines.*$/s,"This deletes all $1 machines (fault history is kept).\nTo confirm, type SUPPRIMER:"],[/^Enregistrement refusé \((.*)\)\.$/,"Save refused ($1)."]];
+const PH={"🔍 Rechercher par n° de machine ou n° de série":"🔍 Search by machine No. or serial No.","✏️ Saisir la panne":"✏️ Type the fault","🔍 Rechercher (salle, ville, jeu, N° série…)":"🔍 Search (room, city, game, serial No.…)","Nom complet":"Full name","E-mail":"Email","Mot de passe provisoire (6 car. min.)":"Temporary password (min. 6 chars)"};
+let L=localStorage.getItem("jk_lang")||"fr";
+const t=s=>{if(L!=="en"||typeof s!=="string")return s;const k=s.trim();if(D[k])return s.replace(k,D[k]);for(const[r,v]of P)if(r.test(k))return s.replace(k,k.replace(r,v));return s};
+function walk(n){if(L!=="en")return;const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);let x;while(x=w.nextNode()){if(x.parentNode&&/SCRIPT|STYLE|TEXTAREA/.test(x.parentNode.nodeName))continue;const v=t(x.nodeValue);if(v!==x.nodeValue)x.nodeValue=v}
+ (n.querySelectorAll?n:document).querySelectorAll("[placeholder]").forEach(e=>{const p=PH[e.placeholder];if(p)e.placeholder=p});}
+const A=window.alert,C=window.confirm,Pr=window.prompt;window.alert=m=>A(t(m));window.confirm=m=>C(t(m));window.prompt=(m,d)=>Pr(t(m),d);
+new MutationObserver(ms=>{if(L!=="en")return;for(const m of ms){if(m.type==="characterData")walk(m.target.parentNode||document.body);else m.addedNodes.forEach(n=>n.nodeType===1?walk(n):n.nodeType===3&&n.parentNode&&walk(n.parentNode))}}).observe(document.body,{childList:true,subtree:true,characterData:true});
+const b=document.getElementById("lang");const upd=()=>{b.textContent=L==="en"?"FR":"EN";b.title=L==="en"?"Passer en français":"Switch to English";document.documentElement.lang=L};
+b.onclick=()=>{L=L==="en"?"fr":"en";localStorage.setItem("jk_lang",L);location.reload()};upd();walk(document.body);})();
 </script>
 </body>
 </html>
