@@ -116,7 +116,7 @@ function form(){const e=sel?I.find(i=>i.id===sel):null,v=e||{statut:"ouverte",de
  $("#app").innerHTML=`<div class="card"><h3>${e?"Fiche":"Nouvelle"} d'intervention</h3>${e?`<p class="mut">Créée le ${fmt(e.cree)} par ${esc(e.creeParNom||"—")}</p>`:""}
  <label>Machine</label><input id="f_q" placeholder="🔍 Rechercher par n° de machine ou n° de série" oninput="fq(this.value)" autocomplete="off"><select id="f_m">${M.map(m=>`<option value="${esc(m.id)}" data-s="${esc([m.machine,m.nom,m.numSerie,m.numSerieMas,m.mac,m.id].join(" ").toLowerCase())}" ${m.id===v.machine?"selected":""}>${esc(mName(m.id))}${m.jeu?" – "+esc(m.jeu):""}</option>`).join("")}</select>
  <label>Type de panne (1 clic)</label>${Object.entries(PANNES).map(([c,l])=>`<div class="cat">${c}</div><div class="chips">${l.map(p=>`<button type="button" class="chip ${p===v.panne?"on":""}" onclick="pick(this)">${esc(p)}</button>`).join("")}</div>`).join("")}
- <input id="f_p" type="hidden" value="${esc(v.panne||"")}">
+ <div class="cat">Autre panne (si absente de la liste)</div><input id="f_pa" placeholder="✏️ Saisir la panne" value="${esc(v.panne&&!ALL.includes(v.panne)?v.panne:"")}" oninput="cpick(this.value)" autocomplete="off"><input id="f_p" type="hidden" value="${esc(v.panne||"")}">
  <div class="row"><div><label>Statut</label><select id="f_s">${Object.entries(ST).map(([k,l])=>`<option value="${k}" ${k===v.statut?"selected":""}>${l}</option>`).join("")}</select></div>
  <div><label>Technicien</label><select id="f_t">${T.map(t=>`${t.actif===false&&t.id!==v.techUid?"":`<option value="${t.id}" ${t.id===v.techUid?"selected":""}>${esc(t.nom)}</option>`}`).join("")}</select></div>
  <div><label>Priorité</label><select id="f_pr">${["Normale","Haute","Critique"].map(p=>`<option ${p===v.prio?"selected":""}>${p}</option>`).join("")}</select></div></div>
@@ -128,8 +128,9 @@ function form(){const e=sel?I.find(i=>i.id===sel):null,v=e||{statut:"ouverte",de
  <p class="err" id="f_err"></p>
  <div class="row">${canEdit?`<button class="btn" id="f_save" onclick="saveI('${e?e.id:""}')">Enregistrer</button>`:'<p class="mut">Lecture seule</p>'}${e&&admin()?`<button class="btn ko" onclick="delI('${e.id}')">Supprimer</button>`:""}</div></div>`}
 W.fq=q=>{const s=$("#f_m");if(!s._all)s._all=[...s.options];q=q.trim().toLowerCase();s.innerHTML="";const l=s._all.filter(o=>!q||o.dataset.s.includes(q));l.forEach(o=>s.add(o));if(!l.length){const o=new Option("Aucune machine trouvée","");o.disabled=true;s.add(o)}else s.selectedIndex=0};
-W.pick=b=>{document.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));b.classList.add("on");$("#f_p").value=b.textContent};
-W.saveI=async id=>{const p=$("#f_p").value;if(!p)return $("#f_err").textContent="Choisissez un type de panne.";
+W.cpick=t=>{document.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));$("#f_p").value=t.trim()};
+W.pick=b=>{if($("#f_pa"))$("#f_pa").value="";document.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));b.classList.add("on");$("#f_p").value=b.textContent};
+W.saveI=async id=>{const p=$("#f_p").value;if(!p)return $("#f_err").textContent="Choisissez une panne dans la liste ou saisissez-la dans « Autre panne ».";
  const s=$("#f_s").value;let fin=$("#f_f").value;if(s==="resolue"&&!fin)fin=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);
  const t=T.find(x=>x.id===$("#f_t").value)||{};
  const o={machine:$("#f_m").value,panne:p,statut:s,techUid:t.id||"",tech:t.nom||"",prio:$("#f_pr").value,debut:$("#f_d").value,fin:fin||"",desc:$("#f_desc").value,action:$("#f_act").value,modifie:new Date().toISOString(),modifiePar:me.uid};
@@ -146,7 +147,7 @@ const filtered=()=>I.filter(i=>(!filt.panne||i.panne===filt.panne)&&(!filt.statu
 W.setF=(k,v)=>{filt[k]=v;list()};
 function list(){const l=filtered(),o=(a,k,cur)=>a.map(([v,t])=>`<option value="${esc(v)}" ${v===cur?"selected":""}>${esc(t)}</option>`).join("");
  $("#app").innerHTML=`<div class="card noprint"><div class="row">
- <div><label>Panne</label><select onchange="setF('panne',this.value)"><option value="">Toutes</option>${o(ALL.map(p=>[p,p]),0,filt.panne)}</select></div>
+ <div><label>Panne</label><select onchange="setF('panne',this.value)"><option value="">Toutes</option>${o([...new Set([...ALL,...I.map(i=>i.panne).filter(Boolean)])].map(p=>[p,p]),0,filt.panne)}</select></div>
  <div><label>Statut</label><select onchange="setF('statut',this.value)"><option value="">Tous</option>${o(Object.entries(ST),0,filt.statut)}</select></div>
  <div><label>Machine</label><select onchange="setF('machine',this.value)"><option value="">Toutes</option>${o(M.map(m=>[m.id,mName(m.id)]),0,filt.machine)}</select></div>
  <div><label>Technicien</label><select onchange="setF('tech',this.value)"><option value="">Tous</option>${o(T.map(t=>[t.id,t.nom]),0,filt.tech)}</select></div></div>
