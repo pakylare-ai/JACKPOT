@@ -37,7 +37,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;borde
 </style>
 </head>
 <body>
-<header><h1>🎰 JACKPOT</h1><button class="btn sec sm" id="install">Installer</button><div id="who"></div></header>
+<header><h1 style="line-height:0"><img src="logo.png" alt="Jackpot" style="height:44px"></h1><button class="btn sec sm" id="install">Installer</button><div id="who"></div></header>
 <main id="app"><p class="mut">Chargement…</p></main>
 <nav id="nav"></nav>
 <script type="module">
@@ -61,7 +61,7 @@ const W=window;
 
 // ---------- Connexion ----------
 function loginView(msg=""){ $("#nav").innerHTML="";$("#who").innerHTML="";
- $("#app").innerHTML=`<div class="card login"><h3>Connexion</h3>
+ $("#app").innerHTML=`<div class="card login"><div style="text-align:center"><img src="logo.png" alt="Jackpot" style="height:100px"></div><h3>Connexion</h3>
  <label>E-mail</label><input id="l_e" type="email" autocomplete="username">
  <label>Mot de passe</label><input id="l_p" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
  <p class="err">${esc(msg)}</p><button class="btn" onclick="doLogin()">Se connecter</button>
